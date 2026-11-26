@@ -1,107 +1,149 @@
 import glob
 import json
 import os
+from collections import deque
+
 import pandas as pd
 
-folder = "archive"
-lines = []
+FOLDER = "archive"
+TARGET_SIZE = 13
+CHECKPOINTS = [30, 60, 90] 
+OUTPUT_CSV = f"go_{TARGET_SIZE}x{TARGET_SIZE}_features.csv"
 
 
-def extract_size(state: dict):
-  if not isinstance(state, dict):
-    return None
-  if state.get("board_size") is not None:
-    return state.get("board_size")
-  grid = state.get("board_grid")
-  if isinstance(grid, list) and len(grid) > 0:
-    return len(grid)
-  return None
+def read_grid(state):
+    """Turn board_grid (rows of {"A13": "B"} dicts) into a 2D list of 'B', 'W', '.'."""
+    return [[list(cell.values())[0] for cell in row] for row in state["board_grid"]]
 
 
-def extract_winner(data: dict, last_state: dict):
-  info = data.get("info", {}) if isinstance(data.get("info"), dict) else {}
+def count_territory(grid):
+    """Empty areas surrounded by only one colour = that colour's territory."""
+    size = len(grid)
+    seen = set()
+    territory = {"B": 0, "W": 0}
+    for r in range(size):
+        for c in range(size):
+            if grid[r][c] != "." or (r, c) in seen:
+                continue
+            
+            area, borders = 0, set()
+            queue = deque([(r, c)])
+            seen.add((r, c))
+            while queue:
+                y, x = queue.popleft()
+                area += 1
+                for ny, nx in [(y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)]:
+                    if 0 <= ny < size and 0 <= nx < size:
+                        if grid[ny][nx] == ".":
+                            if (ny, nx) not in seen:
+                                seen.add((ny, nx))
+                                queue.append((ny, nx))
+                        else:
+                            borders.add(grid[ny][nx])
+            if len(borders) == 1:
+                territory[borders.pop()] += area
+    return territory["B"], territory["W"]
 
-  for candidate in [
-      data.get("winner"),
-      info.get("winner"),
-      last_state.get("winner") if isinstance(last_state, dict) else None,
-  ]:
-    if candidate is not None:
-      return candidate
 
-  rewards = info.get("rewards") or data.get("rewards")
-  if isinstance(rewards, list) and len(rewards) == 2:
-    if rewards[0] > rewards[1]:
-      return "B"
-    elif rewards[1] > rewards[0]:
-      return "W"
-  return None
+def board_features(state, komi, suffix):
+    """Stones, captures and territory estimate for one state of the game."""
+    grid = read_grid(state)
+    b_stones = sum(row.count("B") for row in grid)
+    w_stones = sum(row.count("W") for row in grid)
+
+    
+    history = state["move_history"]
+    b_placed = sum(1 for m in history if m.startswith("B") and "PASS" not in m)
+    w_placed = sum(1 for m in history if m.startswith("W") and "PASS" not in m)
+
+    
+    b_captures = w_placed - w_stones  
+    w_captures = b_placed - b_stones 
+
+    b_terr, w_terr = count_territory(grid)
+    score_diff = (b_stones + b_terr) - (w_stones + w_terr + komi)
+
+    return {
+        f"b_stones_{suffix}": b_stones,
+        f"w_stones_{suffix}": w_stones,
+        f"stone_diff_{suffix}": b_stones - w_stones,
+        f"b_captures_{suffix}": b_captures,
+        f"w_captures_{suffix}": w_captures,
+        f"capture_diff_{suffix}": b_captures - w_captures,
+        f"b_territory_{suffix}": b_terr,
+        f"w_territory_{suffix}": w_terr,
+        f"score_diff_{suffix}": score_diff,
+    }
 
 
-for path in glob.glob(os.path.join(folder, "*.json")):
-  try:
-    with open(path, "r", encoding="utf-8", errors="ignore") as f:
-      g = json.load(f)
+def load_state(raw):
+    return json.loads(raw) if isinstance(raw, str) else raw
 
-    info = g.get("info", {}) if isinstance(g.get("info"), dict) else {}
 
-    raw_states = info.get("stateHistory", [])
-    states = []
-    for s in raw_states:
-      if isinstance(s, str):
-        states.append(json.loads(s))
-      elif isinstance(s, dict):
-        states.append(s)
+rows = []
+stats = {"files": 0, "other_size": 0, "draw_or_no_result": 0, "errors": 0}
+files = glob.glob(os.path.join(FOLDER, "*.json"))
+print("JSON files found :", len(files))
 
-    last_state = states[-1] if states else {}
+for i, path in enumerate(files, start=1):
+    if i % 1000 == 0:
+        print(f"  {i}/{len(files)} files read...")
+    stats["files"] += 1
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            g = json.load(f)
 
-    size = (
-        g.get("board_size")
-        or g.get("size")
-        or info.get("board_size")
-        or extract_size(last_state)
-    )
+        params = g["configuration"]["openSpielGameParameters"]
+        if params["board_size"] != TARGET_SIZE:
+            stats["other_size"] += 1
+            continue
 
-    komi = g.get("komi")
-    if komi is None:
-      komi = info.get("komi")
-    if komi is None and isinstance(last_state, dict):
-      komi = last_state.get("komi")
+        
+        rewards = g.get("rewards") or [None, None]
+        if rewards[0] is None or rewards[1] is None or rewards[0] == rewards[1]:
+            stats["draw_or_no_result"] += 1
+            continue
+        winner = "B" if rewards[0] > rewards[1] else "W"
 
-    moves = g.get("moves")
-    if isinstance(moves, list):
-      nb_moves = len(moves)
-    elif isinstance(info.get("actionHistory"), list):
-      nb_moves = len(info["actionHistory"])
-    elif isinstance(last_state, dict) and isinstance(
-        last_state.get("move_history"), list
-    ):
-      nb_moves = len(last_state["move_history"])
-    else:
-      nb_moves = g.get("num_moves")
+        info = g["info"]
+        komi = params["komi"]
+        raw_states = info["stateHistory"]  
+        last_state = load_state(raw_states[-1])
 
-    winner = extract_winner(g, last_state)
+        row = {
+            "file": os.path.basename(path),
+            "black_agent": info["TeamNames"][0],
+            "white_agent": info["TeamNames"][1],
+            "board_size": params["board_size"],
+            "komi": komi,
+            "handicap": params.get("handicap", 0),
+            
+            "nb_moves": len(info["actionHistory"]),
+            "ended_by_scoring": int("scoring" in last_state),
+        }
 
-    lines.append({
-        "file": os.path.basename(path),
-        "board_size": size,
-        "komi": komi,
-        "nb_moves": nb_moves,
-        "winner": winner,
-    })
-  except Exception as e:
-    print(f"Error on {path} : {e}")
-    continue
+        
+        for k in CHECKPOINTS:
+            if k < len(raw_states):
+                row.update(board_features(load_state(raw_states[k]), komi, f"m{k}"))
 
-df = pd.DataFrame(lines)
-print("Total extract :", len(df))
-print(df["board_size"].value_counts(dropna=False))
+        
+        row.update(board_features(last_state, komi, "final"))
 
-# Change 9 en 13 (ou 19) si tu veux une autre taille de plateau
-target_size = 13
-df_filter = df[df["board_size"] == target_size].dropna(
-    subset=["winner", "nb_moves"]
-)
-output_csv = f"go_{target_size}x{target_size}_resume.csv"
-df_filter.to_csv(output_csv, index=False)
-print("Retained lines :", len(df_filter))
+        row["winner"] = winner
+        rows.append(row)
+
+    except Exception as e:
+        stats["errors"] += 1
+        print(f"Error on {path} : {e}")
+
+df = pd.DataFrame(rows)
+df.to_csv(OUTPUT_CSV, index=False)
+
+print("\n===== SUMMARY =====")
+print(stats)
+print("Games kept :", len(df))
+print(df["winner"].value_counts())
+print("Missing values per checkpoint (games too short):")
+print(df[[f"b_stones_m{k}" for k in CHECKPOINTS]].isna().sum())
+print("Saved to", OUTPUT_CSV)
