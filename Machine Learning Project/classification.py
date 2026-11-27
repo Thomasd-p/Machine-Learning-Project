@@ -129,3 +129,59 @@ plt.close(fig)
 res = pd.DataFrame(searches["SVM"].cv_results_)
 print("\nSVM - validation accuracy for each kernel / C :")
 print(res.pivot(index="param_kernel", columns="param_C", values="mean_test_score").round(3))
+
+
+
+# 5. Evaluation on the test set
+rows, roc_data = [], {}
+for name, model in best_models.items():
+    y_pred = model.predict(X_test)
+    
+    if hasattr(model, "predict_proba"):
+        y_score = model.predict_proba(X_test)[:, 1]
+    else:
+        y_score = model.decision_function(X_test)
+    fpr, tpr, _ = roc_curve(y_test, y_score)
+    roc_data[name] = (fpr, tpr, auc(fpr, tpr))
+
+    tn, fp, fn, tp = confusion_matrix(y_test, y_pred, labels=[0, 1]).ravel()
+    rows.append({
+        "model": name,
+        "accuracy": accuracy_score(y_test, y_pred),
+        "precision": precision_score(y_test, y_pred),
+        "recall": recall_score(y_test, y_pred),
+        "f1_score": f1_score(y_test, y_pred),
+        "specificity": tn / (tn + fp),
+        "mcc": matthews_corrcoef(y_test, y_pred),
+        "roc_auc": roc_data[name][2],
+    })
+
+metrics_df = pd.DataFrame(rows).set_index("model").round(3)
+print("\nTEST SET RESULTS (positive class = Black wins)")
+print(metrics_df)
+metrics_df.to_csv("results/test_metrics.csv")
+
+fig, axes = plt.subplots(1, 3, figsize=(19, 5))
+for ax, (name, model) in zip(axes, best_models.items()):
+    cm = confusion_matrix(y_test, model.predict(X_test), labels=[1, 0])
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm,
+                                  display_labels=["Black wins (1)", "White wins (0)"])
+    disp.plot(cmap="Blues", ax=ax, colorbar=False)
+    ax.set_title(name)
+fig.suptitle("Confusion matrices (test set)")
+fig.tight_layout()
+fig.savefig("figures/confusion_matrices.png", dpi=150, bbox_inches="tight")
+plt.close(fig)
+
+plt.figure(figsize=(8, 6))
+for name, (fpr, tpr, roc_auc) in roc_data.items():
+    plt.plot(fpr, tpr, lw=2, label=f"{name} (AUC = {roc_auc:.2f})")
+plt.plot([0, 1], [0, 1], color="navy", lw=2, linestyle="--", label="Random Guess (AUC = 0.5)")
+plt.xlabel("False Positive Rate (FPR)", fontsize=12)
+plt.ylabel("True Positive Rate (TPR)", fontsize=12)
+plt.title("ROC Curve and AUC (test set)", fontsize=14)
+plt.legend(loc="lower right", fontsize=11)
+plt.grid(alpha=0.3)
+plt.savefig("figures/roc_curves.png", dpi=150, bbox_inches="tight")
+plt.close()
+
