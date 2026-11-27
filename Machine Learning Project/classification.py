@@ -14,3 +14,19 @@ os.makedirs("figures", exist_ok=True)
 os.makedirs("results", exist_ok=True)
 pd.set_option("display.width", 200)
 pd.set_option("display.max_columns", None)
+
+
+
+# 1. Load the data
+
+df = pd.read_csv("go_13x13_features.csv")
+print("Raw dataset :", df.shape)
+
+df = df.drop(columns=["board_size", "komi", "handicap"])
+
+df = df[df["nb_moves"] >= 90].copy()
+
+df["black_wins"] = (df["winner"] == "B").astype(int)
+df.to_csv("go_13x13_processed.csv", index=False)
+print("Processed dataset :", df.shape, "-> saved to go_13x13_processed.csv")
+print("Class distribution :\n", df["black_wins"].value_counts(normalize=True).round(3))
