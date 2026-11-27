@@ -71,3 +71,61 @@ print("Number of features after encoding :", X_train.shape[1])
 baseline = max(y_test.mean(), 1 - y_test.mean())
 print(f"Baseline accuracy (always 'White wins') : {baseline:.3f}")
 
+# 4. Hyperparameter tuning : Grid Search and stratified 5 fold CV
+
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+models = {
+    "Decision Tree": (DecisionTreeClassifier(random_state=42),
+                      {"max_depth": [2, 3, 4, 5, 6, 8, 10, 15, 20, None],
+                       "min_samples_leaf": [1, 10, 20, 50]}),
+    "KNN": (KNeighborsClassifier(),
+            {"n_neighbors": [1, 3, 5, 11, 21, 31, 51, 75, 101],
+             "metric": ["euclidean", "manhattan"]}),
+    "SVM": (SVC(random_state=42),
+            {"kernel": ["linear", "rbf"], "C": [0.1, 1, 10]}),
+}
+
+best_models, searches = {}, {}
+print("\n GRID SEARCH (5-fold stratified CV, accuracy) ")
+for name, (model, grid) in models.items():
+    search = GridSearchCV(model, grid, cv=skf, scoring="accuracy",
+                          return_train_score=True, n_jobs=-1)
+    search.fit(X_train, y_train)
+    best_models[name] = search.best_estimator_
+    searches[name] = search
+    print(f"{name:14s} best params = {search.best_params_} | "
+          f"CV accuracy = {search.best_score_:.3f}")
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+res = pd.DataFrame(searches["Decision Tree"].cv_results_)
+best_leaf = searches["Decision Tree"].best_params_["min_samples_leaf"]
+for leaf, style in [(1, "-"), (best_leaf, "--")]:
+    sub = res[res["param_min_samples_leaf"] == leaf]
+    depths = [str(d) for d in sub["param_max_depth"]]
+    axes[0].plot(depths, sub["mean_train_score"], style, marker="o", color="tab:blue",
+                 label=f"Training (min_samples_leaf={leaf})")
+    axes[0].plot(depths, sub["mean_test_score"], style, marker="o", color="tab:orange",
+                 label=f"Validation (min_samples_leaf={leaf})")
+axes[0].set_xlabel("max_depth")
+axes[0].set_ylabel("Accuracy")
+axes[0].set_title("Decision Tree: choosing the depth")
+axes[0].legend()
+axes[0].grid(alpha=0.3)
+
+res = pd.DataFrame(searches["KNN"].cv_results_)
+best_metric = searches["KNN"].best_params_["metric"]
+res = res[res["param_metric"] == best_metric]
+axes[1].plot(res["param_n_neighbors"], res["mean_train_score"], marker="o", label="Training accuracy")
+axes[1].plot(res["param_n_neighbors"], res["mean_test_score"], marker="o", label="Validation accuracy")
+axes[1].set_xlabel("k (number of neighbours)")
+axes[1].set_title(f"KNN: choosing k ({best_metric} distance)")
+axes[1].legend()
+axes[1].grid(alpha=0.3)
+fig.savefig("figures/tuning_curves.png", dpi=150, bbox_inches="tight")
+plt.close(fig)
+
+res = pd.DataFrame(searches["SVM"].cv_results_)
+print("\nSVM - validation accuracy for each kernel / C :")
+print(res.pivot(index="param_kernel", columns="param_C", values="mean_test_score").round(3))
