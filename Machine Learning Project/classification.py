@@ -30,3 +30,16 @@ df["black_wins"] = (df["winner"] == "B").astype(int)
 df.to_csv("go_13x13_processed.csv", index=False)
 print("Processed dataset :", df.shape, "-> saved to go_13x13_processed.csv")
 print("Class distribution :\n", df["black_wins"].value_counts(normalize=True).round(3))
+
+
+AGENTS = ["black_agent", "white_agent"]  # which AI plays Black / White
+
+# 2. Features
+
+def board_features(suffix):
+    return [f"b_captures_{suffix}", f"w_captures_{suffix}",
+            f"b_territory_{suffix}", f"w_territory_{suffix}",
+            f"score_diff_{suffix}"]
+
+
+MAIN_FEATURES = board_features("m60")  
