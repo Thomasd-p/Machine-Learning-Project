@@ -185,3 +185,24 @@ plt.grid(alpha=0.3)
 plt.savefig("figures/roc_curves.png", dpi=150, bbox_inches="tight")
 plt.close()
 
+# 7. Look inside the Decision Tree
+
+dt = best_models["Decision Tree"]
+plt.figure(figsize=(22, 9))
+tree.plot_tree(dt, max_depth=2, filled=True, rounded=True, fontsize=9,
+               feature_names=list(X_train.columns),
+               class_names=["White wins", "Black wins"])
+plt.title("Best Decision Tree (first 3 levels)")
+plt.savefig("figures/decision_tree.png", dpi=150, bbox_inches="tight")
+plt.close()
+
+importances = pd.Series(dt.feature_importances_, index=X_train.columns)
+importances = importances.sort_values(ascending=False).head(10)
+plt.figure(figsize=(8, 5))
+importances[::-1].plot.barh()
+plt.title("Decision Tree - 10 most important features")
+plt.savefig("figures/feature_importance.png", dpi=150, bbox_inches="tight")
+plt.close()
+print("\nDecision Tree - most important features :")
+print(importances.round(3))
+
