@@ -185,6 +185,17 @@ plt.grid(alpha=0.3)
 plt.savefig("figures/roc_curves.png", dpi=150, bbox_inches="tight")
 plt.close()
 
+
+# 6. Overfitting check 
+
+check = pd.DataFrame({"Training Accuracy": [accuracy_score(y_train, m.predict(X_train)) for m in best_models.values()], "Test Accuracy": [accuracy_score(y_test, m.predict(X_test)) for m in best_models.values()],
+}, index=list(best_models)).round(3)
+check["Gap"] = (check["Training Accuracy"] - check["Test Accuracy"]).round(3)
+check["Overfitting Symptoms"] = check["Gap"] > 0.10
+print("\n========== OVERFITTING CHECK ==========")
+print(check)
+
+
 # 7. Look inside the Decision Tree
 
 dt = best_models["Decision Tree"]
