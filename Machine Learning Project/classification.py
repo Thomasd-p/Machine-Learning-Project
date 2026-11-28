@@ -192,7 +192,7 @@ check = pd.DataFrame({"Training Accuracy": [accuracy_score(y_train, m.predict(X_
 }, index=list(best_models)).round(3)
 check["Gap"] = (check["Training Accuracy"] - check["Test Accuracy"]).round(3)
 check["Overfitting Symptoms"] = check["Gap"] > 0.10
-print("\n========== OVERFITTING CHECK ==========")
+print("\n OVERFITTING CHECK ")
 print(check)
 
 
@@ -217,3 +217,43 @@ plt.close()
 print("\nDecision Tree - most important features :")
 print(importances.round(3))
 
+# 8. Model selection with cross validation
+
+FEATURE_SETS = {
+    "AIs only": [],
+    "AIs + move 30": board_features("m30"),
+    "AIs + move 60": board_features("m60"),
+    "AIs + move 90": board_features("m90"),
+    "AIs + final (leakage)": board_features("final") + ["nb_moves"],
+}
+print("\n CROSS-VALIDATION PER FEATURE SET (mean accuracy, std) ")
+cv_rows = []
+for set_name, cols in FEATURE_SETS.items():
+    X_set, _ = prepare(train_df, test_df, cols)
+    for name, model in best_models.items():
+        scores = cross_val_score(model, X_set, y_train, cv=skf, scoring="accuracy", n_jobs=-1)
+        cv_rows.append({"feature_set": set_name, "model": name,
+                        "mean": scores.mean(), "std": scores.std()})
+        print(f"{set_name:22s} | {name:14s} : Mean Accuracy = {scores.mean():.3f}, "
+              f"Std = {scores.std():.3f}")
+
+cv_df = pd.DataFrame(cv_rows)
+cv_df.to_csv("results/cv_by_feature_set.csv", index=False)
+
+plt.figure(figsize=(10, 5))
+for name in best_models:
+    sub = cv_df[cv_df["model"] == name]
+    plt.errorbar(sub["feature_set"], sub["mean"], yerr=sub["std"], marker="o",
+                 capsize=4, label=name)
+plt.axhline(baseline, color="grey", linestyle="--", label="Baseline (majority class)")
+plt.ylabel("Mean CV accuracy (5 folds)")
+plt.title("How predictable is the winner as the game goes on?")
+plt.xticks(rotation=15)
+plt.legend()
+plt.grid(alpha=0.3)
+plt.savefig("figures/accuracy_by_feature_set.png", dpi=150, bbox_inches="tight")
+plt.close()
+
+main = cv_df[cv_df["feature_set"] == "AIs + move 60"].set_index("model")
+print(f"\nBest Model (AIs + move 60) : {main['mean'].idxmax()}")
+print("Figures saved in figures | tables saved in results")
