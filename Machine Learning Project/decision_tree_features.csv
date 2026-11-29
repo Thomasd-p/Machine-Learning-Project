@@ -1,0 +1,92 @@
+feature,importance
+b_captures_m60,0.5022365779025447
+w_captures_m60,0.2029998822829297
+score_diff_m60,0.0501031329244112
+black_agent_Gemini 4 Carbon,0.034576093710695886
+black_agent_Gemini 4 Neon,0.02834932600183534
+b_territory_m60,0.01498777348410994
+white_agent_Gemini 4 Carbon,0.012898608829896897
+black_agent_Claude Fable 5.2,0.01279447566027452
+w_territory_m60,0.012633956261695932
+black_agent_Gemini 4 Argon,0.011557228655007693
+white_agent_Gemini 4 Neon,0.011521528907153519
+white_agent_Gemini 3 Flash Preview,0.010941078811011699
+black_agent_GPT-6 Astra,0.01009747990293645
+black_agent_GPT-6.2 Astra,0.009323515920323244
+black_agent_Claude Opus 5,0.00871571670995551
+white_agent_Claude Sonnet 4.5,0.0075707253447231185
+white_agent_GPT-6 Astra,0.0060407779359981
+white_agent_GPT-6.2 Astra,0.005162483793097902
+white_agent_Claude Opus 4.7,0.00482650019458447
+white_agent_Claude Opus 4.8,0.004452865068170623
+black_agent_Claude Fable 5.1,0.00407468702179749
+black_agent_Claude Opus 4.8,0.0037111828114694623
+white_agent_GPT-5.6 Luna,0.0035042355762949767
+white_agent_GPT-6 Luna,0.0032289522951327947
+white_agent_Grok 4.5,0.0031826360610091174
+white_agent_Claude Opus 4.6,0.0031451102750146864
+black_agent_Claude Opus 4.7,0.0030764333806877417
+black_agent_Gemini 3 Flash Preview,0.0025216137065740794
+black_agent_Grok 4.7,0.0019891410946846423
+black_agent_Gemini 3.1 Pro Preview,0.0019891068054402688
+black_agent_GPT-5.6 Sol,0.0017206545008028216
+white_agent_o3,0.0014973298568395851
+black_agent_Claude Sonnet 4.5,0.0013311140687112739
+white_agent_Claude Haiku 5.5,0.001201199191781947
+black_agent_Claude Haiku 5.5,0.001066983503220343
+white_agent_GPT-5.5,0.0003618212250520742
+white_agent_GPT-5.4,0.0002147091568779167
+white_agent_Claude Fable 5.1,0.00021254497945493993
+black_agent_GPT-5.2,0.00018081618779728064
+black_agent_Claude Opus 4.6,0.0
+black_agent_Claude Opus 5.5,0.0
+black_agent_Claude Sonnet 4.6,0.0
+black_agent_Claude Sonnet 5,0.0
+black_agent_GPT-6.2 Sol,0.0
+black_agent_GPT-6.1 Terra,0.0
+black_agent_GPT-6.1 Sol,0.0
+black_agent_GPT-6 Sol,0.0
+black_agent_GPT-5.6 Terra,0.0
+black_agent_GPT-6 Luna,0.0
+black_agent_GPT-5.5,0.0
+black_agent_GPT-5.6 Luna,0.0
+black_agent_Claude Sonnet 5.5,0.0
+black_agent_GPT-5 mini,0.0
+black_agent_GPT-5.4 mini,0.0
+black_agent_GPT-5.4,0.0
+black_agent_o3,0.0
+black_agent_Gemini 3.7 Flash,0.0
+black_agent_Gemini 3.6 Flash,0.0
+black_agent_Gemini 3.5 Flash,0.0
+white_agent_GPT-5.4 mini,0.0
+white_agent_GPT-5.2,0.0
+white_agent_GPT-5 mini,0.0
+white_agent_Claude Sonnet 5.5,0.0
+white_agent_Claude Sonnet 4.6,0.0
+white_agent_Claude Sonnet 5,0.0
+white_agent_Claude Opus 5,0.0
+white_agent_Claude Opus 5.5,0.0
+white_agent_Claude Fable 5.2,0.0
+black_agent_Gemini 3.8 Flash,0.0
+black_agent_Grok 4.20 Reasoning,0.0
+black_agent_Gemini 4 Hydrogen,0.0
+black_agent_Grok 4.3,0.0
+black_agent_Grok 4.5,0.0
+black_agent_Grok 4.6,0.0
+white_agent_GPT-5.6 Terra,0.0
+white_agent_Gemini 3.7 Flash,0.0
+white_agent_Gemini 3.6 Flash,0.0
+white_agent_Gemini 3.5 Flash,0.0
+white_agent_Gemini 3.1 Pro Preview,0.0
+white_agent_GPT-6.2 Sol,0.0
+white_agent_GPT-6.1 Terra,0.0
+white_agent_GPT-6 Sol,0.0
+white_agent_GPT-6.1 Sol,0.0
+white_agent_GPT-5.6 Sol,0.0
+white_agent_Grok 4.3,0.0
+white_agent_Gemini 4 Argon,0.0
+white_agent_Gemini 4 Hydrogen,0.0
+white_agent_Gemini 3.8 Flash,0.0
+white_agent_Grok 4.20 Reasoning,0.0
+white_agent_Grok 4.6,0.0
+white_agent_Grok 4.7,0.0

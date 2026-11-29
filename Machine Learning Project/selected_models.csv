@@ -1,0 +1,4 @@
+model,parameters,cv_accuracy,cv_std,cv_train_accuracy
+Decision Tree,"{""max_depth"": 15, ""min_samples_leaf"": 20}",0.7628874810151187,0.012816016495530888,0.7821668428218725
+KNN,"{""metric"": ""manhattan"", ""n_neighbors"": 51}",0.7810158874491677,0.009186783707113021,0.7901300564005402
+SVM,"{""C"": 1, ""kernel"": ""linear""}",0.8295276265027296,0.00882814395341327,0.839454234465838
