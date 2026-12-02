@@ -12,12 +12,9 @@ OUTPUT_CSV = f"go_{TARGET_SIZE}x{TARGET_SIZE}_features.csv"
 
 
 def read_grid(state):
-    """Turn board_grid (rows of {"A13": "B"} dicts) into a 2D list of 'B', 'W', '.'."""
     return [[list(cell.values())[0] for cell in row] for row in state["board_grid"]]
 
-
 def count_territory(grid):
-    """Empty areas surrounded by only one colour = that colour's territory."""
     size = len(grid)
     seen = set()
     territory = {"B": 0, "W": 0}
@@ -44,9 +41,7 @@ def count_territory(grid):
                 territory[borders.pop()] += area
     return territory["B"], territory["W"]
 
-
 def board_features(state, komi, suffix):
-    """Stones, captures and territory estimate for one state of the game."""
     grid = read_grid(state)
     b_stones = sum(row.count("B") for row in grid)
     w_stones = sum(row.count("W") for row in grid)
@@ -75,10 +70,8 @@ def board_features(state, komi, suffix):
         f"score_diff_{suffix}": score_diff,
     }
 
-
 def load_state(raw):
     return json.loads(raw) if isinstance(raw, str) else raw
-
 
 rows = []
 stats = {"files": 0, "other_size": 0, "draw_or_no_result": 0, "errors": 0}
@@ -98,7 +91,6 @@ for i, path in enumerate(files, start=1):
             stats["other_size"] += 1
             continue
 
-        
         rewards = g.get("rewards") or [None, None]
         if rewards[0] is None or rewards[1] is None or rewards[0] == rewards[1]:
             stats["draw_or_no_result"] += 1
