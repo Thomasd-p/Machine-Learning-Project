@@ -1,0 +1,4 @@
+model,accuracy,precision,recall,f1_score,specificity,mcc,roc_auc
+Decision Tree,0.758,0.755,0.695,0.724,0.811,0.511,0.833
+KNN,0.781,0.774,0.735,0.754,0.82,0.558,0.855
+SVM,0.826,0.833,0.774,0.802,0.87,0.649,0.915
