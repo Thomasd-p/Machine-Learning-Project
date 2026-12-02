@@ -20,8 +20,6 @@ def run_exploration(games, results_dir, figures_dir):
     q3 = numeric.quantile(0.75)
     iqr = q3 - q1
     outside_iqr = numeric.lt(q1 - 1.5 * iqr) | numeric.gt(q3 + 1.5 * iqr)
-    # A zero-width IQR is common for sparse counts such as captures at move 30.
-    # Leave their outlier count undefined and retain the rest of their statistics.
     summary = pd.DataFrame({
         "dtype": games.dtypes.astype(str),
         "missing": games.isna().sum(),
@@ -77,3 +75,12 @@ def run_exploration(games, results_dir, figures_dir):
     print(f"Match length: mean {numeric['nb_moves'].mean():.1f}, "
           f"median {numeric['nb_moves'].median():.0f}, SD {numeric['nb_moves'].std():.1f} moves")
     print(coverage.to_string(index=False))
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+
+    results_dir, figures_dir = Path("results"), Path("figures")
+    results_dir.mkdir(exist_ok=True)
+    figures_dir.mkdir(exist_ok=True)
+    run_exploration(pd.read_csv("go_13x13_features.csv"), results_dir, figures_dir)

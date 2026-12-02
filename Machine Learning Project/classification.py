@@ -1,26 +1,32 @@
 import os
-matplotlib.use("Agg")  
+from pathlib import Path
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn import tree
-from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, auc, confusion_matrix,f1_score, matthews_corrcoef, precision_score, recall_score, roc_curve)
-from sklearn.model_selection import (GridSearchCV, StratifiedKFold, cross_val_score, train_test_split)
+from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, auc,
+                             confusion_matrix, f1_score, matthews_corrcoef,
+                             precision_score, recall_score, roc_curve)
+from sklearn.model_selection import (GridSearchCV, StratifiedKFold,
+                                     cross_val_score, train_test_split)
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
+
+from exploration import run_exploration
 
 os.makedirs("figures", exist_ok=True)
 os.makedirs("results", exist_ok=True)
 pd.set_option("display.width", 200)
 pd.set_option("display.max_columns", None)
 
-
-
-# 1. Load the data
-
 df = pd.read_csv("go_13x13_features.csv")
 print("Raw dataset :", df.shape)
+
+run_exploration(df, Path("results"), Path("figures"))
+plt.style.use("default")
 
 df = df.drop(columns=["board_size", "komi", "handicap"])
 
@@ -32,9 +38,11 @@ print("Processed dataset :", df.shape, "-> saved to go_13x13_processed.csv")
 print("Class distribution :\n", df["black_wins"].value_counts(normalize=True).round(3))
 
 
-AGENTS = ["black_agent", "white_agent"]  # which AI plays Black / White
+# 1. Features
 
-# 2. Features
+
+AGENTS = ["black_agent", "white_agent"]
+
 
 def board_features(suffix):
     return [f"b_captures_{suffix}", f"w_captures_{suffix}",
@@ -42,26 +50,34 @@ def board_features(suffix):
             f"score_diff_{suffix}"]
 
 
-MAIN_FEATURES = board_features("m60")  
+MAIN_FEATURES = board_features("m60")
 
 
+# 2. Hold-out split
 
-# 3. Hold-out split
-train_df, test_df = train_test_split(df, test_size=0.2, stratify=df["black_wins"], random_state=42)
+
+train_df, test_df = train_test_split(df, test_size=0.2, stratify=df["black_wins"],
+                                     random_state=42)
 y_train = train_df["black_wins"].values
 y_test = test_df["black_wins"].values
 print(f"\nTraining set : {len(train_df)} games | Test set : {len(test_df)} games")
 
 
 def prepare(train, test, numeric_cols):
+    """Lecture 2: OneHotEncoder for the AIs, StandardScaler for the numbers.
+    Both are fitted on the TRAINING set only, the test set stays unseen."""
     encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
     encoder.fit(train[AGENTS])
-    parts_train = [pd.DataFrame(encoder.transform(train[AGENTS]), columns=encoder.get_feature_names_out())]
-    parts_test = [pd.DataFrame(encoder.transform(test[AGENTS]), columns=encoder.get_feature_names_out())]
+    parts_train = [pd.DataFrame(encoder.transform(train[AGENTS]),
+                                columns=encoder.get_feature_names_out())]
+    parts_test = [pd.DataFrame(encoder.transform(test[AGENTS]),
+                               columns=encoder.get_feature_names_out())]
     if numeric_cols:
         scaler = StandardScaler().fit(train[numeric_cols])
-        parts_train.append(pd.DataFrame(scaler.transform(train[numeric_cols]), columns=numeric_cols))
-        parts_test.append(pd.DataFrame(scaler.transform(test[numeric_cols]), columns=numeric_cols))
+        parts_train.append(pd.DataFrame(scaler.transform(train[numeric_cols]),
+                                        columns=numeric_cols))
+        parts_test.append(pd.DataFrame(scaler.transform(test[numeric_cols]),
+                                       columns=numeric_cols))
     return pd.concat(parts_train, axis=1), pd.concat(parts_test, axis=1)
 
 
@@ -71,7 +87,9 @@ print("Number of features after encoding :", X_train.shape[1])
 baseline = max(y_test.mean(), 1 - y_test.mean())
 print(f"Baseline accuracy (always 'White wins') : {baseline:.3f}")
 
-# 4. Hyperparameter tuning : Grid Search and stratified 5 fold CV
+
+# 3. Hyperparameter tuning
+
 
 skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
@@ -131,12 +149,12 @@ print("\nSVM - validation accuracy for each kernel / C :")
 print(res.pivot(index="param_kernel", columns="param_C", values="mean_test_score").round(3))
 
 
+# 4. Evaluation on the test set
 
-# 5. Evaluation on the test set
+
 rows, roc_data = [], {}
 for name, model in best_models.items():
     y_pred = model.predict(X_test)
-    
     if hasattr(model, "predict_proba"):
         y_score = model.predict_proba(X_test)[:, 1]
     else:
@@ -157,7 +175,7 @@ for name, model in best_models.items():
     })
 
 metrics_df = pd.DataFrame(rows).set_index("model").round(3)
-print("\nTEST SET RESULTS (positive class = Black wins)")
+print("\n TEST SET RESULTS (positive class = Black wins) ")
 print(metrics_df)
 metrics_df.to_csv("results/test_metrics.csv")
 
@@ -186,9 +204,12 @@ plt.savefig("figures/roc_curves.png", dpi=150, bbox_inches="tight")
 plt.close()
 
 
-# 6. Overfitting check 
+# 5. Overfitting check
 
-check = pd.DataFrame({"Training Accuracy": [accuracy_score(y_train, m.predict(X_train)) for m in best_models.values()], "Test Accuracy": [accuracy_score(y_test, m.predict(X_test)) for m in best_models.values()],
+
+check = pd.DataFrame({
+    "Training Accuracy": [accuracy_score(y_train, m.predict(X_train)) for m in best_models.values()],
+    "Test Accuracy": [accuracy_score(y_test, m.predict(X_test)) for m in best_models.values()],
 }, index=list(best_models)).round(3)
 check["Gap"] = (check["Training Accuracy"] - check["Test Accuracy"]).round(3)
 check["Overfitting Symptoms"] = check["Gap"] > 0.10
@@ -196,7 +217,8 @@ print("\n OVERFITTING CHECK ")
 print(check)
 
 
-# 7. Look inside the Decision Tree
+# 6. Look inside the Decision Tree
+
 
 dt = best_models["Decision Tree"]
 plt.figure(figsize=(22, 9))
@@ -217,7 +239,9 @@ plt.close()
 print("\nDecision Tree - most important features :")
 print(importances.round(3))
 
-# 8. Model selection with cross validation
+
+# 7. Model selection with cross-validation
+
 
 FEATURE_SETS = {
     "AIs only": [],
@@ -256,4 +280,4 @@ plt.close()
 
 main = cv_df[cv_df["feature_set"] == "AIs + move 60"].set_index("model")
 print(f"\nBest Model (AIs + move 60) : {main['mean'].idxmax()}")
-print("Figures saved in figures | tables saved in results")
+print("Figures saved in figures/ | tables saved in results/")
