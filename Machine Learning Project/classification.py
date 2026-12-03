@@ -5,12 +5,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn import tree
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
 from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, auc,
                              confusion_matrix, f1_score, matthews_corrcoef,
                              precision_score, recall_score, roc_curve)
 from sklearn.model_selection import (GridSearchCV, StratifiedKFold,
                                      cross_val_score, train_test_split)
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
@@ -29,12 +32,10 @@ run_exploration(df, Path("results"), Path("figures"))
 plt.style.use("default")
 
 df = df.drop(columns=["board_size", "komi", "handicap"])
-
 df = df[df["nb_moves"] >= 90].copy()
-
 df["black_wins"] = (df["winner"] == "B").astype(int)
 df.to_csv("go_13x13_processed.csv", index=False)
-print("Processed dataset :", df.shape, "-> saved to go_13x13_processed.csv")
+print("Processed dataset :", df.shape, "are saved to go_13x13_processed.csv")
 print("Class distribution :\n", df["black_wins"].value_counts(normalize=True).round(3))
 
 
@@ -58,34 +59,26 @@ MAIN_FEATURES = board_features("m60")
 
 train_df, test_df = train_test_split(df, test_size=0.2, stratify=df["black_wins"],
                                      random_state=42)
-y_train = train_df["black_wins"].values
-y_test = test_df["black_wins"].values
-print(f"\nTraining set : {len(train_df)} games | Test set : {len(test_df)} games")
+X_train = train_df[AGENTS + MAIN_FEATURES]
+X_test = test_df[AGENTS + MAIN_FEATURES]
+y_train = train_df["black_wins"]
+y_test = test_df["black_wins"]
+print(f"\nTraining set : {len(train_df)} games and Test set : {len(test_df)} games")
 
 
-def prepare(train, test, numeric_cols):
-    """Lecture 2: OneHotEncoder for the AIs, StandardScaler for the numbers.
-    Both are fitted on the TRAINING set only, the test set stays unseen."""
-    encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
-    encoder.fit(train[AGENTS])
-    parts_train = [pd.DataFrame(encoder.transform(train[AGENTS]),
-                                columns=encoder.get_feature_names_out())]
-    parts_test = [pd.DataFrame(encoder.transform(test[AGENTS]),
-                               columns=encoder.get_feature_names_out())]
+def prepare(numeric_cols):
+    transformers = [
+        ("agents", OneHotEncoder(handle_unknown="ignore", sparse_output=False), AGENTS),
+    ]
     if numeric_cols:
-        scaler = StandardScaler().fit(train[numeric_cols])
-        parts_train.append(pd.DataFrame(scaler.transform(train[numeric_cols]),
-                                        columns=numeric_cols))
-        parts_test.append(pd.DataFrame(scaler.transform(test[numeric_cols]),
-                                       columns=numeric_cols))
-    return pd.concat(parts_train, axis=1), pd.concat(parts_test, axis=1)
+        transformers.append(("board", StandardScaler(), numeric_cols))
+    return ColumnTransformer(transformers, verbose_feature_names_out=False)
 
 
-X_train, X_test = prepare(train_df, test_df, MAIN_FEATURES)
-print("Number of features after encoding :", X_train.shape[1])
-
-baseline = max(y_test.mean(), 1 - y_test.mean())
-print(f"Baseline accuracy (always 'White wins') : {baseline:.3f}")
+majority_class = y_train.value_counts().idxmax()
+baseline = y_test.eq(majority_class).mean()
+majority_name = ["White wins", "Black wins"][majority_class]
+print(f"Baseline accuracy (always '{majority_name}') : {baseline:.3f}")
 
 
 # 3. Hyperparameter tuning
@@ -107,21 +100,23 @@ models = {
 best_models, searches = {}, {}
 print("\n GRID SEARCH (5-fold stratified CV, accuracy) ")
 for name, (model, grid) in models.items():
-    search = GridSearchCV(model, grid, cv=skf, scoring="accuracy",
+    pipeline = Pipeline([("prepare", prepare(MAIN_FEATURES)), ("model", model)])
+    pipeline_grid = {f"model__{key}": values for key, values in grid.items()}
+    search = GridSearchCV(pipeline, pipeline_grid, cv=skf, scoring="accuracy",
                           return_train_score=True, n_jobs=-1)
     search.fit(X_train, y_train)
     best_models[name] = search.best_estimator_
     searches[name] = search
-    print(f"{name:14s} best params = {search.best_params_} | "
+    print(f"{name:14s} best params = {search.best_params_} with "
           f"CV accuracy = {search.best_score_:.3f}")
 
 fig, axes = plt.subplots(1, 2, figsize=(13, 5))
 
 res = pd.DataFrame(searches["Decision Tree"].cv_results_)
-best_leaf = searches["Decision Tree"].best_params_["min_samples_leaf"]
+best_leaf = searches["Decision Tree"].best_params_["model__min_samples_leaf"]
 for leaf, style in [(1, "-"), (best_leaf, "--")]:
-    sub = res[res["param_min_samples_leaf"] == leaf]
-    depths = [str(d) for d in sub["param_max_depth"]]
+    sub = res[res["param_model__min_samples_leaf"] == leaf]
+    depths = [str(d) for d in sub["param_model__max_depth"]]
     axes[0].plot(depths, sub["mean_train_score"], style, marker="o", color="tab:blue",
                  label=f"Training (min_samples_leaf={leaf})")
     axes[0].plot(depths, sub["mean_test_score"], style, marker="o", color="tab:orange",
@@ -133,10 +128,10 @@ axes[0].legend()
 axes[0].grid(alpha=0.3)
 
 res = pd.DataFrame(searches["KNN"].cv_results_)
-best_metric = searches["KNN"].best_params_["metric"]
-res = res[res["param_metric"] == best_metric]
-axes[1].plot(res["param_n_neighbors"], res["mean_train_score"], marker="o", label="Training accuracy")
-axes[1].plot(res["param_n_neighbors"], res["mean_test_score"], marker="o", label="Validation accuracy")
+best_metric = searches["KNN"].best_params_["model__metric"]
+res = res[res["param_model__metric"] == best_metric]
+axes[1].plot(res["param_model__n_neighbors"], res["mean_train_score"], marker="o", label="Training accuracy")
+axes[1].plot(res["param_model__n_neighbors"], res["mean_test_score"], marker="o", label="Validation accuracy")
 axes[1].set_xlabel("k (number of neighbours)")
 axes[1].set_title(f"KNN: choosing k ({best_metric} distance)")
 axes[1].legend()
@@ -145,8 +140,8 @@ fig.savefig("figures/tuning_curves.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 res = pd.DataFrame(searches["SVM"].cv_results_)
-print("\nSVM - validation accuracy for each kernel / C :")
-print(res.pivot(index="param_kernel", columns="param_C", values="mean_test_score").round(3))
+print("\nSVM - validation accuracy for each kernel and C :")
+print(res.pivot(index="param_model__kernel", columns="param_model__C", values="mean_test_score").round(3))
 
 
 # 4. Evaluation on the test set
@@ -220,16 +215,18 @@ print(check)
 # 6. Look inside the Decision Tree
 
 
-dt = best_models["Decision Tree"]
+decision_tree = best_models["Decision Tree"]
+dt = decision_tree.named_steps["model"]
+feature_names = decision_tree.named_steps["prepare"].get_feature_names_out()
 plt.figure(figsize=(22, 9))
 tree.plot_tree(dt, max_depth=2, filled=True, rounded=True, fontsize=9,
-               feature_names=list(X_train.columns),
+               feature_names=list(feature_names),
                class_names=["White wins", "Black wins"])
 plt.title("Best Decision Tree (first 3 levels)")
 plt.savefig("figures/decision_tree.png", dpi=150, bbox_inches="tight")
 plt.close()
 
-importances = pd.Series(dt.feature_importances_, index=X_train.columns)
+importances = pd.Series(dt.feature_importances_, index=feature_names)
 importances = importances.sort_values(ascending=False).head(10)
 plt.figure(figsize=(8, 5))
 importances[::-1].plot.barh()
@@ -252,12 +249,13 @@ FEATURE_SETS = {
 print("\n CROSS-VALIDATION PER FEATURE SET (mean accuracy, std) ")
 cv_rows = []
 for set_name, cols in FEATURE_SETS.items():
-    X_set, _ = prepare(train_df, test_df, cols)
+    X_set = train_df[AGENTS + cols]
     for name, model in best_models.items():
-        scores = cross_val_score(model, X_set, y_train, cv=skf, scoring="accuracy", n_jobs=-1)
+        candidate = clone(model).set_params(prepare=prepare(cols))
+        scores = cross_val_score(candidate, X_set, y_train, cv=skf, scoring="accuracy", n_jobs=-1)
         cv_rows.append({"feature_set": set_name, "model": name,
                         "mean": scores.mean(), "std": scores.std()})
-        print(f"{set_name:22s} | {name:14s} : Mean Accuracy = {scores.mean():.3f}, "
+        print(f"{set_name:22s} {name:14s} : Mean Accuracy = {scores.mean():.3f}, "
               f"Std = {scores.std():.3f}")
 
 cv_df = pd.DataFrame(cv_rows)
@@ -279,4 +277,4 @@ plt.close()
 
 main = cv_df[cv_df["feature_set"] == "AIs + move 60"].set_index("model")
 print(f"\nBest Model (AIs + move 60) : {main['mean'].idxmax()}")
-print("Figures saved in figures/ | tables saved in results/")
+print("Figures saved in figures and tables saved in results")
