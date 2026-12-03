@@ -248,7 +248,6 @@ FEATURE_SETS = {
     "AIs + move 30": board_features("m30"),
     "AIs + move 60": board_features("m60"),
     "AIs + move 90": board_features("m90"),
-    "AIs + final (leakage)": board_features("final") + ["nb_moves"],
 }
 print("\n CROSS-VALIDATION PER FEATURE SET (mean accuracy, std) ")
 cv_rows = []
