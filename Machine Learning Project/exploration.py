@@ -1,5 +1,3 @@
-"""Explore the Go replays before selecting the modelling cohort."""
-
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.ticker import PercentFormatter
