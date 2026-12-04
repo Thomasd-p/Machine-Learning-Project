@@ -1,5 +1,7 @@
 Go board game winner prediction
 
+By Penitot Thomas, Periassamy Alain and Lin Pascal
+
 Introduction :
 
 The goal of our project is to predict the winner of a Go game between two AIs (Black or White), using the names of the two AIs and the board at move 60 (captures, territory and score difference). 
